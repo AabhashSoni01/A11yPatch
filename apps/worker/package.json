@@ -1,0 +1,15 @@
+{
+  "name": "@a11ypatch/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scan-one": "tsx --env-file=../../.env src/scan-one.ts"
+  },
+  "dependencies": {
+    "@a11ypatch/core": "workspace:*",
+    "@a11ypatch/db": "workspace:*",
+    "@axe-core/playwright": "^4.14.1",
+    "playwright": "^1.66.0"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "a11ypatch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "pnpm --filter @a11ypatch/db migrate",
+    "db:studio": "pnpm --filter @a11ypatch/db studio"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

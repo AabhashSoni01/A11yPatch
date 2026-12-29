@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ScanStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  BLOCKED
+}
+
+enum Impact {
+  MINOR
+  MODERATE
+  SERIOUS
+  CRITICAL
+}
+
+enum PatchMethod {
+  LLM
+  HEURISTIC
+  COMPUTED
+}
+
+enum PatchStatus {
+  PROPOSED
+  INVALID
+  APPLY_FAILED
+  APPLIED
+}
+
+enum ReviewLabel {
+  CORRECT
+  ACCEPTABLE
+  WRONG
+  HARMFUL
+}
+
+model Site {
+  id        Int      @id @default(autoincrement())
+  url       String   @unique
+  host      String
+  source    String   // "tranco" | "india-edu" | "manual"
+  rank      Int?
+  createdAt DateTime @default(now())
+  scans     Scan[]
+}
+
+model Scan {
+  id           Int         @id @default(autoincrement())
+  siteId       Int
+  site         Site        @relation(fields: [siteId], references: [id])
+  runId        String      
+  pageUrl      String
+  finalUrl     String?     // after redirects
+  status       ScanStatus  @default(PENDING)
+  httpStatus   Int?
+  error        String?
+  axeVersion   String?
+  snapshotPath String?
+  durationMs   Int?
+  crawledAt    DateTime    @default(now())
+  violations   Violation[]
+
+  @@unique([runId, pageUrl]) // makes re-enqueueing idempotent
+}
+
+model Violation {
+  id      Int     @id @default(autoincrement())
+  scanId  Int
+  scan    Scan    @relation(fields: [scanId], references: [id])
+  ruleId  String
+  impact  Impact?
+  target  Json    // axe selector array (nested for iframes / shadow DOM)
+  html    String
+  inScope Boolean 
+  patches Patch[]
+}
+
+model Patch {
+  id              Int           @id @default(autoincrement())
+  violationId     Int
+  violation       Violation     @relation(fields: [violationId], references: [id])
+  method          PatchMethod
+  model           String        @default("none")
+  promptVersion   String        @default("none")
+  operations      Json?         
+  status          PatchStatus
+  error           String?
+  inputTokens     Int?
+  outputTokens    Int?
+  latencyMs       Int?
+  notionalCostUsd Float?        // NOTIONAL: tokens x list price. NOT money spent (free tier).
+  createdAt       DateTime      @default(now())
+  verification    Verification?
+  reviews         Review[]
+
+  @@unique([violationId, method, model, promptVersion])
+}
+
+model Verification {
+  id               Int      @id @default(autoincrement())
+  patchId          Int      @unique
+  patch            Patch    @relation(fields: [patchId], references: [id])
+  targetFixed      Boolean
+  violationsBefore Int
+  violationsAfter  Int
+  newViolations    Json     
+  screenshotDiff   Float?
+  beforeShotPath   String?
+  afterShotPath    String?
+  regression       Boolean  // new violations OR diff over threshold
+}
+
+model Review {
+  id       Int         @id @default(autoincrement())
+  patchId  Int
+  patch    Patch       @relation(fields: [patchId], references: [id])
+  reviewer String      // you, a friend: needed for agreement
+  label    ReviewLabel
+  notes    String?
+
+  @@unique([patchId, reviewer])
+}
+
+// Persisted so the daily cap survives restarts
+model LlmUsageDay {
+  day          String @id        
+  requests     Int    @default(0)
+  inputTokens  Int    @default(0)
+  outputTokens Int    @default(0)
+}
